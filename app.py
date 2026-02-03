@@ -194,7 +194,7 @@ for row, roll in zip(student_rows, rolls):
 
         if th_gpa is not None:
             tpl_ws[f"L{start_row}"] = sn
-            tpl_ws[f"M{start_row}"] = f"{subject} (TH)"
+            tpl_ws[f"M{start_row}"] = f"{subject.capitalize()} (TH)"
             tpl_ws[f"O{start_row}"] = 0 if th_grade == "D" else round(th_gpa, 2)
             tpl_ws[f"P{start_row}"] = 0 if th_grade == "D" else th_grade
             tpl_ws[f"Q{start_row}"] = 0 if subject_failed else sub_grade
