@@ -5,7 +5,7 @@ import os
 # FILES
 # =========================================================
 ledger_file = "excel_files/test_class.xlsx"
-template_file = "test-class.xlsx"
+template_file = "excel_files/template.xlsx"
 output_dir = "output"
 os.makedirs(output_dir, exist_ok=True)
 
@@ -16,7 +16,6 @@ os.makedirs(output_dir, exist_ok=True)
 # class_no = int(input("Class number (e.g. 5): "))
 # teacher_name = input("Class teacher name: ")
 # teacher_phone = input("Class teacher phone: ")
-# working_days = int(input("Total working days: "))
 # theory_pass_percent = float(input("Theory pass percentage (e.g. 40): "))
 # order = input("Symbol order (asc / desc): ").lower()
 
@@ -24,7 +23,6 @@ class_name = "Class 5"
 class_no = 5
 teacher_name  = "Meyan Adhikari"
 teacher_phone = "9867647549"
-working_days = 152
 theory_pass_percent = 35
 order = "asc"
 
@@ -73,6 +71,7 @@ attendance_col = None
 for idx, h in enumerate(headers):
     if not h:
         continue
+
     hl = h.lower()
 
     if "attendance" in hl:
@@ -118,35 +117,45 @@ for row, roll in zip(student_rows, rolls):
     subject_results = []
     subject_gpas = []
 
-    
     for subject, cols in subjects.items():
-        print(subject,cols)
-        th_col = cols["th"]
-        pr_col = cols["pr"]
+        print(subject, cols)
 
-        # THEORY
-        th_fm = int(str(ws.cell(FM_ROW, th_col).value).split("/")[0])
-        th_ob = ws.cell(row, th_col).value or 0
-        th_pass = (theory_pass_percent / 100) * th_fm
+        th_gpa = pr_gpa = None
+        th_grade = pr_grade = None
+        part_gpas = []
 
-        th_gpa = (th_ob / th_fm) * 4
-        th_grade = gpa_to_grade(th_gpa)
+        # ---------------- THEORY ----------------
+        if "th" in cols:
+            th_col = cols["th"]
+            th_fm = int(str(ws.cell(FM_ROW, th_col).value).split("/")[0])
+            th_ob = ws.cell(row, th_col).value or 0
+            th_pass = (theory_pass_percent / 100) * th_fm
 
-        if th_ob < th_pass:
-            student_fail = True
+            th_gpa = (th_ob / th_fm) * 4
+            th_grade = gpa_to_grade(th_gpa)
+            part_gpas.append(th_gpa)
 
-        # PRACTICAL
-        pr_fm = int(str(ws.cell(FM_ROW, pr_col).value).split("/")[0])
-        pr_ob = ws.cell(row, pr_col).value or 0
+            if th_ob < th_pass:
+                student_fail = True
 
-        pr_gpa = (pr_ob / pr_fm) * 4
-        pr_grade = gpa_to_grade(pr_gpa)
+        # ---------------- PRACTICAL / INTERNAL ----------------
+        if "pr" in cols:
+            pr_col = cols["pr"]
+            pr_fm = int(str(ws.cell(FM_ROW, pr_col).value).split("/")[0])
+            pr_ob = ws.cell(row, pr_col).value or 0
 
-        if pr_grade == "D":
-            student_fail = True
+            pr_gpa = (pr_ob / pr_fm) * 4
+            pr_grade = gpa_to_grade(pr_gpa)
+            part_gpas.append(pr_gpa)
 
-        # SUBJECT FINAL
-        sub_gpa = (th_gpa + pr_gpa) / 2
+            if pr_grade == "D":
+                student_fail = True
+
+        # ---------------- SUBJECT FINAL ----------------
+        if not part_gpas:
+            continue
+
+        sub_gpa = sum(part_gpas) / len(part_gpas)
         sub_grade = gpa_to_grade(sub_gpa)
 
         subject_results.append(
@@ -168,38 +177,38 @@ for row, roll in zip(student_rows, rolls):
     tpl_wb = load_workbook(template_file)
     tpl_ws = tpl_wb.active
 
-    tpl_ws["P9"] = f"Class: {class_name}"
+    tpl_ws["P9"] = f"{class_name}"
     tpl_ws["N9"] = name
     tpl_ws["R9"] = symbol
     tpl_ws["N38"] = teacher_name
     tpl_ws["N39"] = teacher_phone
-    tpl_ws["R34"] = working_days
-    tpl_ws["P34"] = attendance
 
     # SUBJECT TABLE
     start_row = 14
     sn = 1
 
     for subject, th_gpa, th_grade, pr_gpa, pr_grade, sub_grade in subject_results:
-        # THEORY ROW
-        tpl_ws[f"L{start_row}"] = sn
-        tpl_ws[f"M{start_row}"] = f"{subject} (TH)"
-        tpl_ws[f"O{start_row}"] = round(th_gpa, 2)
-        tpl_ws[f"P{start_row}"] = th_grade
-        tpl_ws[f"Q{start_row}"] = sub_grade
 
-        # PRACTICAL ROW
-        tpl_ws[f"M{start_row + 1}"] = f"{subject} (IN)"
-        tpl_ws[f"O{start_row + 1}"] = round(pr_gpa, 2)
-        tpl_ws[f"P{start_row + 1}"] = pr_grade
+        if th_gpa is not None:
+            tpl_ws[f"L{start_row}"] = sn
+            tpl_ws[f"M{start_row}"] = f"{subject} (TH)"
+            tpl_ws[f"O{start_row}"] = round(th_gpa, 2)
+            tpl_ws[f"P{start_row}"] = th_grade
+            tpl_ws[f"Q{start_row}"] = sub_grade
+            start_row += 1
 
-        start_row += 2
+        if pr_gpa is not None:
+            tpl_ws[f"M{start_row}"] = f"{subject} (IN)"
+            tpl_ws[f"O{start_row}"] = round(pr_gpa, 2)
+            tpl_ws[f"P{start_row}"] = pr_grade
+            start_row += 1
+
         sn += 1
 
     # FINAL
-    tpl_ws["N33"] = round(final_gpa, 2)
+    tpl_ws["N34"] = round(final_gpa, 2) if "PASS" in result  else 0
     tpl_ws["N36"] = result
-    tpl_ws["R14"] = remarks
+    tpl_ws["R14"] = remarks if "PASS" in result else "Failed"
 
     out_file = f"{output_dir}/{symbol}_{name.replace(' ', '_')}.xlsx"
     tpl_wb.save(out_file)
