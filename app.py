@@ -1,126 +1,210 @@
 from openpyxl import load_workbook
-from copy import copy
+import os
 
+# =========================================================
+# FILES
+# =========================================================
 ledger_file = "excel_files/test_class.xlsx"
 template_file = "test-class.xlsx"
-output_dir = "output/"
+output_dir = "output"
+os.makedirs(output_dir, exist_ok=True)
 
-class_name = input("Class name: ")
-teacher_phone = input("Class teacher phone: ")
-working_days = int(input("Total working days: "))
+# =========================================================
+# USER INPUT
+# =========================================================
+# class_name = input("Class name (e.g. Class 5): ")
+# class_no = int(input("Class number (e.g. 5): "))
+# teacher_name = input("Class teacher name: ")
+# teacher_phone = input("Class teacher phone: ")
+# working_days = int(input("Total working days: "))
+# theory_pass_percent = float(input("Theory pass percentage (e.g. 40): "))
+# order = input("Symbol order (asc / desc): ").lower()
 
-order = input("Remarks order (asc/desc): ").strip().lower()
-assert order in ("asc", "desc")
+class_name = "Class 5"
+class_no = 5
+teacher_name  = "Meyan Adhikari"
+teacher_phone = "9867647549"
+working_days = 152
+theory_pass_percent = 35
+order = "asc"
 
-base_symbol = "05605"   
-symbol_start = 1       
-
-ledger_wb = load_workbook(ledger_file)
-ledger_ws = ledger_wb.active
-
-headers = [cell.value for cell in ledger_ws[1]]
-
+# =========================================================
+# CONSTANTS
+# =========================================================
+SCHOOL_CODE = "056"
 FM_ROW = 2
-CREDIT_ROW = 3
 DATA_START = 4
 
-mark_columns = []
+# =========================================================
+# GRADE SYSTEM
+# =========================================================
+def gpa_to_grade(gpa):
+    if gpa >= 3.6: return "A+"
+    if gpa >= 3.2: return "A"
+    if gpa >= 2.8: return "B+"
+    if gpa >= 2.4: return "B"
+    if gpa >= 2.0: return "C+"
+    if gpa >= 1.6: return "C"
+    return "D"
+
+grade_to_gpa = {
+    "A+": 4.0, "A": 3.6, "B+": 3.2,
+    "B": 2.8, "C+": 2.4, "C": 2.0, "D": 0.0
+}
+
+def remarks_from_gpa(gpa):
+    if gpa >= 3.6: return "Outstanding"
+    if gpa >= 3.2: return "Excellent"
+    if gpa >= 2.8: return "Very Good"
+    if gpa >= 2.4: return "Good"
+    if gpa >= 2.0: return "Satisfactory"
+    return "Needs Improvement"
+
+# =========================================================
+# LOAD LEDGER
+# =========================================================
+wb = load_workbook(ledger_file)
+ws = wb.active
+headers = [c.value for c in ws[1]]
+
+subjects = {}
 attendance_col = None
 
 for idx, h in enumerate(headers):
-    if h is None:
+    if not h:
         continue
-    h_low = h.lower()
-    if "th" in h_low or "pr" in h_low:
-        mark_columns.append(idx + 1)
-    if "attendance" in h_low:
+    hl = h.lower()
+
+    if "attendance" in hl:
         attendance_col = idx + 1
-
-# ---------------- HELPERS ----------------
-def parse_marks(value):
-    """Extract obtained marks"""
-    if value is None:
-        return 0
-    if isinstance(value, (int, float)):
-        return value
-    if "/" in str(value):
-        return int(str(value).split("/")[0])
-    return int(value)
-
-def remark_from_percentage(p):
-    if p >= 90:
-        return "Outstanding"
-    elif p >= 80:
-        return "Excellent"
-    elif p >= 70:
-        return "Very Good"
-    elif p >= 60:
-        return "Good"
-    elif p >= 50:
-        return "Satisfactory"
-    else:
-        return "Needs Improvement"
-
-symbol_counter = symbol_start
-
-for row in range(DATA_START, ledger_ws.max_row + 1):
-    name = ledger_ws.cell(row=row, column=1).value
-    if not name:
         continue
 
-    symbol = f"{base_symbol}{symbol_counter:02d}"
-    symbol_counter += 1
+    parts = h.split()
+    if len(parts) < 2:
+        continue
 
-    total = 0
-    full_total = 0
-    failed = False
+    subject = parts[0]
+    kind = parts[-1].lower()
 
-    marks = []
+    subjects.setdefault(subject, {})
+    if "th" in kind:
+        subjects[subject]["th"] = idx + 1
+    elif "pr" in kind or "in" in kind:
+        subjects[subject]["pr"] = idx + 1
 
-    for col in mark_columns:
-        fm_val = ledger_ws.cell(row=FM_ROW, column=col).value
-        st_val = ledger_ws.cell(row=row, column=col).value
+# =========================================================
+# STUDENTS
+# =========================================================
+student_rows = [
+    r for r in range(DATA_START, ws.max_row + 1)
+    if ws.cell(r, 1).value
+]
 
-        fm = int(str(fm_val).split("/")[0])
-        pm = int(str(fm_val).split("/")[1])
+total_students = len(student_rows)
 
-        obtained = parse_marks(st_val)
+rolls = range(1, total_students + 1) if order == "asc" else range(total_students, 0, -1)
 
-        if obtained < pm:
-            failed = True
+def make_symbol(n):
+    return f"{SCHOOL_CODE}{class_no:02d}{n:02d}"
 
-        total += obtained
-        full_total += fm
-        marks.append(obtained)
+# =========================================================
+# PROCESS STUDENTS
+# =========================================================
+for row, roll in zip(student_rows, rolls):
+    name = ws.cell(row, 1).value
+    symbol = make_symbol(roll)
 
-    percent = (total / full_total) * 100
-    result = "FAIL" if failed else "PASS"
-    remark = remark_from_percentage(percent)
+    student_fail = False
+    subject_results = []
+    subject_gpas = []
 
+    
+    for subject, cols in subjects.items():
+        print(subject,cols)
+        th_col = cols["th"]
+        pr_col = cols["pr"]
+
+        # THEORY
+        th_fm = int(str(ws.cell(FM_ROW, th_col).value).split("/")[0])
+        th_ob = ws.cell(row, th_col).value or 0
+        th_pass = (theory_pass_percent / 100) * th_fm
+
+        th_gpa = (th_ob / th_fm) * 4
+        th_grade = gpa_to_grade(th_gpa)
+
+        if th_ob < th_pass:
+            student_fail = True
+
+        # PRACTICAL
+        pr_fm = int(str(ws.cell(FM_ROW, pr_col).value).split("/")[0])
+        pr_ob = ws.cell(row, pr_col).value or 0
+
+        pr_gpa = (pr_ob / pr_fm) * 4
+        pr_grade = gpa_to_grade(pr_gpa)
+
+        if pr_grade == "D":
+            student_fail = True
+
+        # SUBJECT FINAL
+        sub_gpa = (th_gpa + pr_gpa) / 2
+        sub_grade = gpa_to_grade(sub_gpa)
+
+        subject_results.append(
+            (subject, th_gpa, th_grade, pr_gpa, pr_grade, sub_grade)
+        )
+        subject_gpas.append(grade_to_gpa[sub_grade])
+
+    # FINAL
+    final_gpa = sum(subject_gpas) / len(subject_gpas)
+    final_grade = gpa_to_grade(final_gpa)
+    result = "FAIL" if student_fail else "PASS"
+    remarks = remarks_from_gpa(final_gpa)
+
+    attendance = ws.cell(row, attendance_col).value if attendance_col else ""
+
+    # =====================================================
+    # WRITE TEMPLATE
+    # =====================================================
     tpl_wb = load_workbook(template_file)
     tpl_ws = tpl_wb.active
 
-    tpl_ws["B2"] = class_name
-    tpl_ws["B3"] = teacher_phone
-    tpl_ws["F2"] = name
-    tpl_ws["F3"] = symbol
+    tpl_ws["P9"] = f"Class: {class_name}"
+    tpl_ws["N9"] = name
+    tpl_ws["R9"] = symbol
+    tpl_ws["N38"] = teacher_name
+    tpl_ws["N39"] = teacher_phone
+    tpl_ws["R34"] = working_days
+    tpl_ws["P34"] = attendance
 
-    tpl_ws["B5"] = working_days
+    # SUBJECT TABLE
+    start_row = 14
+    sn = 1
 
-    start_row = 10
-    for i, mark in enumerate(marks):
-        tpl_ws.cell(row=start_row + i, column=4).value = mark
+    for subject, th_gpa, th_grade, pr_gpa, pr_grade, sub_grade in subject_results:
+        # THEORY ROW
+        tpl_ws[f"L{start_row}"] = sn
+        tpl_ws[f"M{start_row}"] = f"{subject} (TH)"
+        tpl_ws[f"O{start_row}"] = round(th_gpa, 2)
+        tpl_ws[f"P{start_row}"] = th_grade
+        tpl_ws[f"Q{start_row}"] = sub_grade
 
-    tpl_ws["E20"] = total
-    tpl_ws["E21"] = f"{percent:.2f}%"
-    tpl_ws["E22"] = result
-    tpl_ws["E23"] = remark
+        # PRACTICAL ROW
+        tpl_ws[f"M{start_row + 1}"] = f"{subject} (IN)"
+        tpl_ws[f"O{start_row + 1}"] = round(pr_gpa, 2)
+        tpl_ws[f"P{start_row + 1}"] = pr_grade
 
-    safe_name = name.replace(" ", "_")
-    out_file = f"{output_dir}{symbol}_{safe_name}.xlsx"
+        start_row += 2
+        sn += 1
+
+    # FINAL
+    tpl_ws["N33"] = round(final_gpa, 2)
+    tpl_ws["N36"] = result
+    tpl_ws["R14"] = remarks
+
+    out_file = f"{output_dir}/{symbol}_{name.replace(' ', '_')}.xlsx"
     tpl_wb.save(out_file)
 
-    print(f"Generated: {out_file}")
+    print(f"✔ Generated: {out_file}")
 
-print(" All gradesheets generated.")
+print("\n✅ All grade sheets generated successfully.")
 
