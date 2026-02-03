@@ -4,9 +4,9 @@ import os
 # =========================================================
 # FILES
 # =========================================================
-ledger_file = "excel_files/test_class.xlsx"
+ledger_file = "excel_files/class4.xlsx"
 template_file = "excel_files/template.xlsx"
-output_dir = "output"
+output_dir = "output/class4"
 os.makedirs(output_dir, exist_ok=True)
 
 # =========================================================
@@ -19,11 +19,11 @@ os.makedirs(output_dir, exist_ok=True)
 # theory_pass_percent = float(input("Theory pass percentage (e.g. 40): "))
 # order = input("Symbol order (asc / desc): ").lower()
 
-class_name = "Class 5"
+class_name = "Class 4"
 class_no = 5
-teacher_name  = "Meyan Adhikari"
-teacher_phone = "9867647549"
-theory_pass_percent = 35
+teacher_name  = "Rupesh Sinjali"
+teacher_phone = "9815012372"
+theory_pass_percent =35 
 order = "asc"
 
 # =========================================================
@@ -51,6 +51,7 @@ grade_to_gpa = {
 }
 
 def remarks_from_gpa(gpa):
+    if gpa == 4.0: return "Perfect"
     if gpa >= 3.6: return "Outstanding"
     if gpa >= 3.2: return "Excellent"
     if gpa >= 2.8: return "Very Good"
@@ -123,6 +124,7 @@ for row, roll in zip(student_rows, rolls):
         th_gpa = pr_gpa = None
         th_grade = pr_grade = None
         part_gpas = []
+        theory_failed = False
 
         # ---------------- THEORY ----------------
         if "th" in cols:
@@ -135,8 +137,10 @@ for row, roll in zip(student_rows, rolls):
             th_grade = gpa_to_grade(th_gpa)
             part_gpas.append(th_gpa)
 
+            # ONLY FAIL CHECK: theory marks less than passing marks
             if th_ob < th_pass:
                 student_fail = True
+                theory_failed = True
 
         # ---------------- PRACTICAL / INTERNAL ----------------
         if "pr" in cols:
@@ -148,9 +152,6 @@ for row, roll in zip(student_rows, rolls):
             pr_grade = gpa_to_grade(pr_gpa)
             part_gpas.append(pr_gpa)
 
-            if pr_grade == "D":
-                student_fail = True
-
         # ---------------- SUBJECT FINAL ----------------
         if not part_gpas:
             continue
@@ -159,7 +160,7 @@ for row, roll in zip(student_rows, rolls):
         sub_grade = gpa_to_grade(sub_gpa)
 
         subject_results.append(
-            (subject, th_gpa, th_grade, pr_gpa, pr_grade, sub_grade)
+            (subject, th_gpa, th_grade, pr_gpa, pr_grade, sub_grade, theory_failed)
         )
         subject_gpas.append(grade_to_gpa[sub_grade])
 
@@ -187,23 +188,20 @@ for row, roll in zip(student_rows, rolls):
     start_row = 14
     sn = 1
 
-    for subject, th_gpa, th_grade, pr_gpa, pr_grade, sub_grade in subject_results:
-        
-        # Check if this subject is failed
-        subject_failed = (th_grade == "D" if th_grade else False) or (pr_grade == "D" if pr_grade else False)
+    for subject, th_gpa, th_grade, pr_gpa, pr_grade, sub_grade, theory_failed in subject_results:
 
         if th_gpa is not None:
             tpl_ws[f"L{start_row}"] = sn
             tpl_ws[f"M{start_row}"] = f"{subject.capitalize()} (TH)"
-            tpl_ws[f"O{start_row}"] = 0 if th_grade == "D" else round(th_gpa, 2)
-            tpl_ws[f"P{start_row}"] = 0 if th_grade == "D" else th_grade
-            tpl_ws[f"Q{start_row}"] = 0 if subject_failed else sub_grade
+            tpl_ws[f"O{start_row}"] = 0 if theory_failed else round(th_gpa, 2)
+            tpl_ws[f"P{start_row}"] = 0 if theory_failed else th_grade
+            tpl_ws[f"Q{start_row}"] = 0 if theory_failed else sub_grade
             start_row += 1
 
         if pr_gpa is not None:
-            tpl_ws[f"M{start_row}"] = f"{subject} (IN)"
-            tpl_ws[f"O{start_row}"] = 0 if pr_grade == "D" else round(pr_gpa, 2)
-            tpl_ws[f"P{start_row}"] = 0 if pr_grade == "D" else pr_grade
+            tpl_ws[f"M{start_row}"] = f"{subject.capitalize()} (IN)"
+            tpl_ws[f"O{start_row}"] = round(pr_gpa, 2)
+            tpl_ws[f"P{start_row}"] = pr_grade
             start_row += 1
 
         sn += 1
