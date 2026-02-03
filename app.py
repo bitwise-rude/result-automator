@@ -188,19 +188,22 @@ for row, roll in zip(student_rows, rolls):
     sn = 1
 
     for subject, th_gpa, th_grade, pr_gpa, pr_grade, sub_grade in subject_results:
+        
+        # Check if this subject is failed
+        subject_failed = (th_grade == "D" if th_grade else False) or (pr_grade == "D" if pr_grade else False)
 
         if th_gpa is not None:
             tpl_ws[f"L{start_row}"] = sn
             tpl_ws[f"M{start_row}"] = f"{subject} (TH)"
-            tpl_ws[f"O{start_row}"] = round(th_gpa, 2)
-            tpl_ws[f"P{start_row}"] = th_grade
-            tpl_ws[f"Q{start_row}"] = sub_grade
+            tpl_ws[f"O{start_row}"] = 0 if th_grade == "D" else round(th_gpa, 2)
+            tpl_ws[f"P{start_row}"] = 0 if th_grade == "D" else th_grade
+            tpl_ws[f"Q{start_row}"] = 0 if subject_failed else sub_grade
             start_row += 1
 
         if pr_gpa is not None:
             tpl_ws[f"M{start_row}"] = f"{subject} (IN)"
-            tpl_ws[f"O{start_row}"] = round(pr_gpa, 2)
-            tpl_ws[f"P{start_row}"] = pr_grade
+            tpl_ws[f"O{start_row}"] = 0 if pr_grade == "D" else round(pr_gpa, 2)
+            tpl_ws[f"P{start_row}"] = 0 if pr_grade == "D" else pr_grade
             start_row += 1
 
         sn += 1
@@ -216,4 +219,3 @@ for row, roll in zip(student_rows, rolls):
     print(f"✔ Generated: {out_file}")
 
 print("\n✅ All grade sheets generated successfully.")
-
